@@ -219,6 +219,7 @@ public class KindaHackedInUtilsPlugin extends Plugin {
   private final AddToRelationAction addToRelation;
   private final Shortcut angleDegreeShortcut;
   private final Shortcut drawNodeShortcut;
+  private final Shortcut drawNodeShortcutKeepSelection;
   private final Shortcut addToRelationShortcut;
   private Shortcut splitWayShortcut;
   private SplitMode splitMode;
@@ -257,6 +258,7 @@ public class KindaHackedInUtilsPlugin extends Plugin {
     super(info);
     instance = this;
     drawNodeShortcut = Shortcut.registerShortcut("kindahackedinutils.drawNodeAtMouse", tr("Draw node at mouse location"), KeyEvent.VK_B, Shortcut.DIRECT);
+    drawNodeShortcutKeepSelection = Shortcut.registerShortcut("kindahackedinutils.drawNodeAtMouseKeepSelection", tr("Draw node at mouse location, retain selection and add new node"), KeyEvent.VK_B, Shortcut.CTRL);
     angleDegreeShortcut = Shortcut.registerShortcut("kindahackedinutils.angleDegree", tr("Get heading in degrees"), KeyEvent.VK_H, Shortcut.ALT_SHIFT);
     addToRelationShortcut = Shortcut.registerShortcut("kindahackedinutils.addToRelationRegardless", tr("Adds selected objects to selected relation regardless if they already are members of the relation"), KeyEvent.VK_R, Shortcut.CTRL_SHIFT);
     
@@ -478,15 +480,26 @@ public class KindaHackedInUtilsPlugin extends Plugin {
         if(angleDegreeShortcut.isEvent(e)) {
           angleAction.actionPerformed(new ActionEvent(MainApplication.getMap().mapView, 0, ACTION_NAME_DIRECTION_ALTERNATIVE));
         }
-        else if(drawNodeShortcut.isEvent(e)) {
+        else if(drawNodeShortcut.isEvent(e) || drawNodeShortcutKeepSelection.isEvent(e)) {
           if(Conf.isCreateNode()) {
-            MainApplication.getMenu().unselectAll.actionPerformed(null);
-
+            Collection<OsmPrimitive> currSelection = MainApplication.getLayerManager().getEditDataSet().getSelected();
+            MainApplication.getLayerManager().getEditDataSet().clearSelection();
+            
             Point b = MainApplication.getMap().mapView.getMousePosition(true);
             
             if(b != null) {
               MainApplication.getMap().mapModeDraw.mouseReleased(new MouseEvent(MainApplication.getMap(), 0, System.currentTimeMillis(), 0, b.x, b.y, 1, false, MouseEvent.BUTTON1));
               MainApplication.getMap().mapModeDraw.mouseReleased(new MouseEvent(MainApplication.getMap(), 0, System.currentTimeMillis(), 0, b.x, b.y, 2, false, MouseEvent.BUTTON1));
+            }
+            
+            if(drawNodeShortcutKeepSelection.isEvent(e)) {
+              LinkedList<OsmPrimitive> newSelection = new LinkedList<>();
+              newSelection.addAll(currSelection);
+              
+              MainApplication.getLayerManager().getEditDataSet().getSelectedNodes().forEach(n -> newSelection.add(n));
+              
+              MainApplication.getLayerManager().getEditDataSet().setSelected(newSelection);
+              System.out.println(newSelection.size());
             }
           }
         }
@@ -1375,7 +1388,7 @@ public class KindaHackedInUtilsPlugin extends Plugin {
   class ClearRoadAreaAction extends JosmAction {
     public ClearRoadAreaAction() {
       super(tr("Clear road from surrounding area"), /* ICON() */ "clearroadarea", tr("Clear road from surrounding area"),
-          Shortcut.registerShortcut("kindahackedinutils.clearroadarea", tr("Clear road area"), KeyEvent.VK_L, Shortcut.ALT), false);
+          Shortcut.registerShortcut("kindahackedinutils.clearroadarea", tr("Clear road from surrounding area"), KeyEvent.VK_L, Shortcut.ALT), false);
     }
     
     @Override
